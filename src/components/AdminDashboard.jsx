@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
+const STATUS_LABEL = {
+  pending: { text: 'Menunggu', cls: 'bg-amber-100 text-amber-800' },
+  approved: { text: 'Disetujui', cls: 'bg-emerald-100 text-emerald-800' },
+  rejected: { text: 'Ditolak', cls: 'bg-red-100 text-red-800' },
+}
+
 export default function AdminDashboard() {
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7)) // YYYY-MM
+  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7))
   const [attendances, setAttendances] = useState([])
   const [leaves, setLeaves] = useState([])
   const [loading, setLoading] = useState(false)
@@ -56,7 +62,6 @@ export default function AdminDashboard() {
     if (!error) loadAllData()
   }
 
-  // Hitung rekap jumlah hadir & izin per karyawan
   const recapMap = {}
   attendances.forEach((a) => {
     const name = a.profiles?.full_name || 'Tanpa Nama'
@@ -93,9 +98,16 @@ export default function AdminDashboard() {
   const formatTime = (iso) =>
     iso ? new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'
 
+  const formatDateIndo = (dateStr) =>
+    new Date(dateStr + 'T00:00:00').toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+
   return (
     <div className="space-y-6">
-      {/* Filter Bulan & Tombol Export */}
+      {/* Filter Bulan & Tombol Unduh */}
       <div className="bg-white p-4 rounded-xl shadow-sm flex flex-wrap gap-3 items-center justify-between">
         <div className="flex items-center gap-2">
           <label className="text-sm font-medium text-slate-700">Bulan:</label>
@@ -110,7 +122,7 @@ export default function AdminDashboard() {
           onClick={exportToCSV}
           className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700"
         >
-          Download Rekap CSV
+          Unduh Rekap (CSV)
         </button>
       </div>
 
@@ -134,7 +146,7 @@ export default function AdminDashboard() {
       {/* Tabel Seluruh Absensi */}
       <div className="bg-white p-5 rounded-xl shadow-sm space-y-3">
         <h2 className="font-bold text-slate-800">
-          Log Absensi Seluruh Karyawan {loading && '(Memuat...)'}
+          Catatan Absensi Seluruh Karyawan {loading && '(Memuat...)'}
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
@@ -150,7 +162,7 @@ export default function AdminDashboard() {
             <tbody className="divide-y">
               {attendances.map((a) => (
                 <tr key={a.id}>
-                  <td className="py-2">{a.attendance_date}</td>
+                  <td className="py-2">{formatDateIndo(a.attendance_date)}</td>
                   <td className="py-2 font-medium">{a.profiles?.full_name || '-'}</td>
                   <td className="py-2">{formatTime(a.clock_in)}</td>
                   <td className="py-2">{formatTime(a.clock_out)}</td>
@@ -192,41 +204,46 @@ export default function AdminDashboard() {
       <div className="bg-white p-5 rounded-xl shadow-sm space-y-3">
         <h2 className="font-bold text-slate-800">Pengajuan Izin Sakit</h2>
         <div className="space-y-2 text-sm">
-          {leaves.map((l) => (
-            <div key={l.id} className="flex flex-wrap justify-between items-center gap-3 p-3 bg-slate-50 rounded-lg">
-              <div>
-                <p className="font-semibold text-slate-800">
-                  {l.profiles?.full_name || '-'} — {l.leave_date}
-                </p>
-                <p className="text-slate-600">{l.reason}</p>
+          {leaves.map((l) => {
+            const st = STATUS_LABEL[l.status] || { text: l.status, cls: 'bg-slate-200 text-slate-700' }
+            return (
+              <div key={l.id} className="flex flex-wrap justify-between items-center gap-3 p-3 bg-slate-50 rounded-lg">
+                <div>
+                  <p className="font-semibold text-slate-800">
+                    {l.profiles?.full_name || '-'} — {formatDateIndo(l.leave_date)}
+                  </p>
+                  <p className="text-slate-600">{l.reason}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleOpenFile(l.file_path)}
+                    className="text-blue-600 underline text-xs mr-2"
+                  >
+                    Lihat Surat
+                  </button>
+                  <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${st.cls}`}>
+                    {st.text}
+                  </span>
+                  {l.status === 'pending' && (
+                    <>
+                      <button
+                        onClick={() => handleUpdateLeaveStatus(l.id, 'approved')}
+                        className="bg-emerald-600 text-white px-2.5 py-1 rounded text-xs hover:bg-emerald-700"
+                      >
+                        Setujui
+                      </button>
+                      <button
+                        onClick={() => handleUpdateLeaveStatus(l.id, 'rejected')}
+                        className="bg-red-600 text-white px-2.5 py-1 rounded text-xs hover:bg-red-700"
+                      >
+                        Tolak
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleOpenFile(l.file_path)}
-                  className="text-blue-600 underline text-xs mr-2"
-                >
-                  Lihat Surat
-                </button>
-                <span className="text-xs px-2 py-1 rounded bg-slate-200 uppercase">{l.status}</span>
-                {l.status === 'pending' && (
-                  <>
-                    <button
-                      onClick={() => handleUpdateLeaveStatus(l.id, 'approved')}
-                      className="bg-emerald-600 text-white px-2.5 py-1 rounded text-xs hover:bg-emerald-700"
-                    >
-                      Setujui
-                    </button>
-                    <button
-                      onClick={() => handleUpdateLeaveStatus(l.id, 'rejected')}
-                      className="bg-red-600 text-white px-2.5 py-1 rounded text-xs hover:bg-red-700"
-                    >
-                      Tolak
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
+            )
+          })}
           {leaves.length === 0 && <p className="text-slate-400">Belum ada pengajuan izin sakit.</p>}
         </div>
       </div>

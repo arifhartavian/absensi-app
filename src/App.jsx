@@ -61,7 +61,7 @@ export default function App() {
 
     if (isRegister) {
       if (officeCode.trim() !== OFFICE_CODE) {
-        setError('Kode kantor salah. Hubungi Admin.')
+        setError('Kode kantor salah. Silakan tanyakan kode yang benar ke Admin.')
         setLoading(false)
         return
       }
@@ -73,14 +73,14 @@ export default function App() {
         },
       })
       if (error) {
-        setError(error.message)
+        setError('Pendaftaran gagal: ' + error.message)
       } else if (!data.session) {
-        setInfo('Pendaftaran berhasil. Silakan masuk dengan email dan password Anda.')
+        setInfo('Pendaftaran berhasil. Silakan masuk menggunakan email dan kata sandi Anda.')
         setIsRegister(false)
       }
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) setError(error.message)
+      if (error) setError('Gagal masuk: ' + error.message)
     }
 
     setLoading(false)
@@ -89,87 +89,108 @@ export default function App() {
   if (!session) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-100 p-4">
-        <form onSubmit={handleSubmit} className="w-full max-w-sm bg-white p-6 rounded-xl shadow-sm space-y-4">
-          <div className="flex justify-between items-center">
-            <h1 className="text-xl font-bold text-slate-800">
-              {isRegister ? 'Daftar Karyawan' : 'Absensi Karyawan'}
-            </h1>
+        <div className="w-full max-w-sm bg-white p-6 rounded-2xl shadow-sm space-y-5">
+          <h1 className="text-xl font-bold text-center text-slate-800">Absensi Karyawan</h1>
+
+          {/* Tab Switcher Besar agar Mudah Dilihat */}
+          <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
             <button
               type="button"
               onClick={() => {
-                setIsRegister(!isRegister)
+                setIsRegister(false)
                 setError('')
                 setInfo('')
               }}
-              className="text-xs text-blue-600 hover:underline"
+              className={`py-2 text-sm rounded-lg transition ${
+                !isRegister
+                  ? 'bg-white text-blue-600 font-semibold shadow-sm'
+                  : 'text-slate-600 hover:text-slate-800'
+              }`}
             >
-              {isRegister ? 'Sudah punya akun? Masuk' : 'Daftar akun baru'}
+              Masuk
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsRegister(true)
+                setError('')
+                setInfo('')
+              }}
+              className={`py-2 text-sm rounded-lg transition ${
+                isRegister
+                  ? 'bg-white text-blue-600 font-semibold shadow-sm'
+                  : 'text-slate-600 hover:text-slate-800'
+              }`}
+            >
+              Daftar Karyawan Baru
             </button>
           </div>
 
-          {error && <p className="text-sm text-red-600 bg-red-50 p-2 rounded">{error}</p>}
-          {info && <p className="text-sm text-emerald-700 bg-emerald-50 p-2 rounded">{info}</p>}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && <p className="text-sm text-red-600 bg-red-50 p-2.5 rounded-lg">{error}</p>}
+            {info && <p className="text-sm text-emerald-700 bg-emerald-50 p-2.5 rounded-lg">{info}</p>}
 
-          {isRegister && (
+            {isRegister && (
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Nama Lengkap</label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  placeholder="Contoh: Budi Santoso"
+                />
+              </div>
+            )}
+
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Nama Lengkap</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
               <input
-                type="text"
+                type="email"
                 required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                placeholder="Contoh: Budi Santoso"
+                placeholder="nama@kantor.com"
               />
             </div>
-          )}
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-              placeholder="nama@kantor.com"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-              placeholder="Minimal 6 karakter"
-            />
-          </div>
-
-          {isRegister && (
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Kode Kantor</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">Kata Sandi</label>
               <input
-                type="text"
+                type="password"
                 required
-                value={officeCode}
-                onChange={(e) => setOfficeCode(e.target.value)}
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                placeholder="Masukkan kode dari Admin"
+                placeholder="Minimal 6 karakter"
               />
             </div>
-          )}
 
-          <button
-            disabled={loading}
-            className="w-full bg-blue-600 text-white py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50"
-          >
-            {loading ? 'Memproses...' : isRegister ? 'Daftar Sekarang' : 'Masuk'}
-          </button>
-        </form>
+            {isRegister && (
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Kode Kantor</label>
+                <input
+                  type="text"
+                  required
+                  value={officeCode}
+                  onChange={(e) => setOfficeCode(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  placeholder="Masukkan kode dari Admin"
+                />
+              </div>
+            )}
+
+            <button
+              disabled={loading}
+              className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50"
+            >
+              {loading ? 'Memproses...' : isRegister ? 'Daftar Sekarang' : 'Masuk'}
+            </button>
+          </form>
+        </div>
       </div>
     )
   }
@@ -179,14 +200,14 @@ export default function App() {
       <div className="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm mb-4">
         <div>
           <p className="font-semibold text-slate-800">{profile?.full_name || 'Memuat...'}</p>
-          <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 uppercase">
-            {profile?.role || '...'}
+          <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
+            {profile?.role === 'admin' ? 'ADMIN' : profile?.role === 'employee' ? 'KARYAWAN' : '...'}
           </span>
           {profileError && <p className="text-xs text-red-600 mt-1">{profileError}</p>}
         </div>
         <button
           onClick={() => supabase.auth.signOut()}
-          className="text-sm text-red-600 hover:underline"
+          className="text-sm text-red-600 font-medium hover:underline"
         >
           Keluar
         </button>

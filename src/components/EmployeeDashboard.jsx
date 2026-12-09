@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { compressImageIfNeeded } from '../lib/imageCompress'
 
+const STATUS_LABEL = {
+  pending: { text: 'Menunggu', cls: 'bg-amber-100 text-amber-800' },
+  approved: { text: 'Disetujui', cls: 'bg-emerald-100 text-emerald-800' },
+  rejected: { text: 'Ditolak', cls: 'bg-red-100 text-red-800' },
+}
+
 export default function EmployeeDashboard({ session }) {
   const [attendances, setAttendances] = useState([])
   const [leaves, setLeaves] = useState([])
@@ -15,6 +21,12 @@ export default function EmployeeDashboard({ session }) {
   const [file, setFile] = useState(null)
 
   const todayStr = new Date().toLocaleDateString('en-CA')
+  const todayIndo = new Date().toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
   const todayRecord = attendances.find((a) => a.attendance_date === todayStr)
 
   useEffect(() => {
@@ -42,7 +54,7 @@ export default function EmployeeDashboard({ session }) {
   function getGPSLocation() {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
-        reject(new Error('Browser Anda tidak mendukung GPS.'))
+        reject(new Error('Perangkat Anda tidak mendukung fitur lokasi.'))
         return
       }
 
@@ -50,7 +62,7 @@ export default function EmployeeDashboard({ session }) {
       const guard = setTimeout(() => {
         if (!settled) {
           settled = true
-          reject(new Error('Waktu tunggu lokasi habis. Pastikan Location Services di Windows/HP aktif.'))
+          reject(new Error('Waktu tunggu lokasi habis. Pastikan GPS / Layanan Lokasi di HP aktif.'))
         }
       }, 10000)
 
@@ -62,8 +74,7 @@ export default function EmployeeDashboard({ session }) {
             resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude })
           }
         },
-        (err) => {
-          // Fallback ke mode standar (Wi-Fi/Jaringan) jika akurasi tinggi gagal di laptop/PC
+        () => {
           navigator.geolocation.getCurrentPosition(
             (pos) => {
               if (!settled) {
@@ -76,7 +87,7 @@ export default function EmployeeDashboard({ session }) {
               if (!settled) {
                 settled = true
                 clearTimeout(guard)
-                reject(new Error(`Lokasi gagal diambil (${err.message}). Cek Location Services perangkat.`))
+                reject(new Error('Lokasi gagal diambil. Pastikan izin lokasi dan GPS HP sudah aktif.'))
               }
             },
             { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
@@ -133,7 +144,7 @@ export default function EmployeeDashboard({ session }) {
   async function handleLeaveSubmit(e) {
     e.preventDefault()
     if (!file) {
-      setStatusMsg('Harap lampirkan foto atau PDF surat izin sakit.')
+      setStatusMsg('Harap pilih foto atau file PDF surat izin sakit terlebih dahulu.')
       return
     }
     setBusyLeave(true)
@@ -170,6 +181,13 @@ export default function EmployeeDashboard({ session }) {
   const formatTime = (iso) =>
     iso ? new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'
 
+  const formatDateIndo = (dateStr) =>
+    new Date(dateStr + 'T00:00:00').toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+
   return (
     <div className="space-y-6">
       {statusMsg && (
@@ -180,7 +198,10 @@ export default function EmployeeDashboard({ session }) {
 
       {/* Kartu Absen Hari Ini */}
       <div className="bg-white p-5 rounded-xl shadow-sm space-y-4">
-        <h2 className="font-bold text-slate-800">Absensi Hari Ini ({todayStr})</h2>
+        <div>
+          <h2 className="font-bold text-slate-800">Absensi Hari Ini</h2>
+          <p className="text-xs text-slate-500 mt-0.5">{todayIndo}</p>
+        </div>
         <div className="grid grid-cols-2 gap-3 text-sm bg-slate-50 p-3 rounded-lg">
           <div>
             <p className="text-slate-500">Jam Masuk</p>
@@ -196,7 +217,7 @@ export default function EmployeeDashboard({ session }) {
             <button
               onClick={handleClockIn}
               disabled={busyClock}
-              className="flex-1 bg-emerald-600 text-white py-2.5 rounded-lg font-medium hover:bg-emerald-700 disabled:opacity-50"
+              className="flex-1 bg-emerald-600 text-white py-3 rounded-lg font-medium hover:bg-emerald-700 disabled:opacity-50"
             >
               {busyClock ? 'Mengambil Lokasi...' : 'Absen Masuk'}
             </button>
@@ -205,7 +226,7 @@ export default function EmployeeDashboard({ session }) {
             <button
               onClick={handleClockOut}
               disabled={busyClock}
-              className="flex-1 bg-amber-600 text-white py-2.5 rounded-lg font-medium hover:bg-amber-700 disabled:opacity-50"
+              className="flex-1 bg-amber-600 text-white py-3 rounded-lg font-medium hover:bg-amber-700 disabled:opacity-50"
             >
               {busyClock ? 'Mengambil Lokasi...' : 'Absen Pulang'}
             </button>
@@ -217,7 +238,7 @@ export default function EmployeeDashboard({ session }) {
       </div>
 
       {/* Form Upload Surat Izin Sakit */}
-      <form onSubmit={handleLeaveSubmit} className="bg-white p-5 rounded-xl shadow-sm space-y-3">
+      <form onSubmit={handleLeaveSubmit} className="bg-white p-5 rounded-xl shadow-sm space-y-4">
         <h2 className="font-bold text-slate-800">Ajukan Izin Sakit</h2>
         <div>
           <label className="block text-sm text-slate-600 mb-1">Tanggal Izin</label>
@@ -230,7 +251,7 @@ export default function EmployeeDashboard({ session }) {
           />
         </div>
         <div>
-          <label className="block text-sm text-slate-600 mb-1">Keterangan</label>
+          <label className="block text-sm text-slate-600 mb-1">Keterangan Sakit</label>
           <input
             type="text"
             required
@@ -241,20 +262,29 @@ export default function EmployeeDashboard({ session }) {
           />
         </div>
         <div>
-          <label className="block text-sm text-slate-600 mb-1">Upload Surat Dokter / Izin (Foto/PDF)</label>
-          <input
-            type="file"
-            accept="image/*,.pdf"
-            required
-            onChange={(e) => setFile(e.target.files[0])}
-            className="w-full text-sm text-slate-600"
-          />
+          <label className="block text-sm text-slate-600 mb-1.5">
+            Lampiran Surat Dokter / Surat Izin
+          </label>
+          <label className="flex flex-col items-center justify-center w-full border-2 border-dashed border-slate-300 rounded-xl p-4 cursor-pointer bg-slate-50 hover:bg-slate-100 transition">
+            <span className="text-sm font-medium text-blue-600">
+              {file ? 'Ganti File Surat' : 'Ketuk di sini untuk pilih Foto / PDF'}
+            </span>
+            <span className="text-xs text-slate-500 mt-1 text-center">
+              {file ? `File terpilih: ${file.name}` : 'Format: Foto (JPG/PNG) atau PDF'}
+            </span>
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              className="hidden"
+              onChange={(e) => setFile(e.target.files[0] || null)}
+            />
+          </label>
         </div>
         <button
           disabled={busyLeave}
-          className="w-full bg-blue-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+          className="w-full bg-blue-600 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
         >
-          {busyLeave ? 'Mengunggah...' : 'Kirim Izin Sakit'}
+          {busyLeave ? 'Mengirim Surat...' : 'Kirim Izin Sakit'}
         </button>
       </form>
 
@@ -274,7 +304,7 @@ export default function EmployeeDashboard({ session }) {
             <tbody className="divide-y">
               {attendances.map((item) => (
                 <tr key={item.id}>
-                  <td className="py-2">{item.attendance_date}</td>
+                  <td className="py-2">{formatDateIndo(item.attendance_date)}</td>
                   <td className="py-2">{formatTime(item.clock_in)}</td>
                   <td className="py-2">{formatTime(item.clock_out)}</td>
                   <td className="py-2">
@@ -305,15 +335,20 @@ export default function EmployeeDashboard({ session }) {
       <div className="bg-white p-5 rounded-xl shadow-sm space-y-3">
         <h2 className="font-bold text-slate-800">Riwayat Izin Sakit Saya</h2>
         <div className="space-y-2 text-sm">
-          {leaves.map((l) => (
-            <div key={l.id} className="flex justify-between items-center p-3 bg-slate-50 rounded-lg">
-              <div>
-                <p className="font-medium text-slate-800">{l.leave_date}</p>
-                <p className="text-slate-600">{l.reason}</p>
+          {leaves.map((l) => {
+            const st = STATUS_LABEL[l.status] || { text: l.status, cls: 'bg-slate-200 text-slate-700' }
+            return (
+              <div key={l.id} className="flex justify-between items-center p-3 bg-slate-50 rounded-lg">
+                <div>
+                  <p className="font-medium text-slate-800">{formatDateIndo(l.leave_date)}</p>
+                  <p className="text-slate-600">{l.reason}</p>
+                </div>
+                <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${st.cls}`}>
+                  {st.text}
+                </span>
               </div>
-              <span className="text-xs px-2 py-1 rounded bg-slate-200 uppercase">{l.status}</span>
-            </div>
-          ))}
+            )
+          })}
           {leaves.length === 0 && <p className="text-slate-400">Belum ada pengajuan izin.</p>}
         </div>
       </div>
